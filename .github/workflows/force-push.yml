@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# A force push to any branch is looked at (SD-155): if its new commit is
+# much older than the push and replaces a commit with the same message, the
+# run fails, and that is the notice. Reads only. A detection aid, not a
+# defence: a push can change this workflow too.
+name: Force push
+on:
+  push:
+    branches: ["**"]
+permissions:
+  contents: read
+jobs:
+  report:
+    if: github.event.forced == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Old commit that replaces one with the same message
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: tools/force_push_report.sh

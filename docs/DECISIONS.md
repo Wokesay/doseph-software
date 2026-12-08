@@ -2202,3 +2202,22 @@ amend, force-pushes, and runs on build or test.
   check narrows the way in; review and signed history stay the defence.
 - A force push to a branch is looked at when its new commit is much older
   than the push and replaces a commit with the same message.
+
+
+## SD-155: A force push with an old commit fails a run
+
+2026-12-08. Chosen by the owner. Follows SD-154: that guard looks at the
+files, this one at how they got there.
+
+- **`.github/workflows/force-push.yml`** runs on a forced push to any
+  branch and calls `tools/force_push_report.sh`. A normal push starts no
+  job.
+- **The run fails** when the new commit is more than an hour older than
+  the push and replaces a commit with the same message (or one that can no
+  longer be read). That is how a loader is slipped into the last commit by
+  amend. A failed run is the notice; nothing is blocked or undone.
+- **Reads only:** read-only token, no secrets, the GitHub API alone.
+  Event data reaches the script by environment, never in the command.
+- **Not a defence:** a push can change this workflow too. It catches the
+  known pattern and leaves a trace; the history on `main` stays the
+  reference.
