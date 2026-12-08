@@ -2209,15 +2209,18 @@ amend, force-pushes, and runs on build or test.
 2026-12-08. Chosen by the owner. Follows SD-154: that guard looks at the
 files, this one at how they got there.
 
-- **`.github/workflows/force-push.yml`** runs on a forced push to any
-  branch and calls `tools/force_push_report.sh`. A normal push starts no
-  job.
-- **The run fails** when the new commit is more than an hour older than
-  the push and replaces a commit with the same message (or one that can no
-  longer be read). That is how a loader is slipped into the last commit by
-  amend. A failed run is the notice; nothing is blocked or undone.
-- **Reads only:** read-only token, no secrets, the GitHub API alone.
-  Event data reaches the script by environment, never in the command.
-- **Not a defence:** a push can change this workflow too. It catches the
-  known pattern and leaves a trace; the history on `main` stays the
-  reference.
+- **`.github/workflows/force-push.yml`** runs on a forced push to a branch
+  and calls `tools/force_push_report.sh`. A normal push starts no job.
+- **The run fails** when the push brings in a commit more than an hour
+  older than the push whose message a replaced commit also has (or any old
+  commit, if the replaced ones can no longer be read). That is how a loader
+  is slipped into an earlier commit by amend or rebase with its date kept
+  or forged; a plain amend sets a fresh date and is not caught. A failed
+  run is the notice; nothing is blocked or undone. Putting an older commit
+  back to undo a bad amend is reported as well.
+- **Reads only:** read-only token, no secrets, the GitHub API alone. Event
+  data reaches the script by environment, never in the command. The script
+  is the one on the default branch, not the pushed one.
+- **Not a defence:** a push can change the workflow file too, and tags are
+  not covered. It catches the known pattern and leaves a trace; the history
+  on `main` stays the reference.

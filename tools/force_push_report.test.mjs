@@ -18,19 +18,18 @@ const zero = "0".repeat(40);
 const A = "a".repeat(40);
 const B = "b".repeat(40);
 
-// commits: sha -> [committer date, message]
-function run(commits, env) {
+// api: path suffix ("<from>...<to>") -> commits [[sha, date, message]]
+function run(api, env) {
   const dir = mkdtempSync(join(tmpdir(), "fpr-"));
   try {
-    writeFileSync(join(dir, "commits.json"), JSON.stringify(commits));
+    writeFileSync(join(dir, "api.json"), JSON.stringify(api));
     writeFileSync(
       join(dir, "gh"),
       `#!/usr/bin/env node
-const c = JSON.parse(require("fs").readFileSync(${JSON.stringify(join(dir, "commits.json"))}, "utf8"));
-const sha = process.argv[3].split("/").pop();
-if (!c[sha]) process.exit(1);
-const q = process.argv[5];
-console.log(q === ".commit.committer.date" ? c[sha][0] : c[sha][1].split("\\n")[0]);
+const api = JSON.parse(require("fs").readFileSync(${JSON.stringify(join(dir, "api.json"))}, "utf8"));
+const list = api[process.argv[3].split("/").pop()];
+if (!list) process.exit(1);
+console.log(JSON.stringify({ commits: list.map(([sha, date, message]) => ({ sha, commit: { committer: { date }, message } })) }));
 `,
     );
     chmodSync(join(dir, "gh"), 0o755);
@@ -43,36 +42,52 @@ console.log(q === ".commit.committer.date" ? c[sha][0] : c[sha][1].split("\\n")[
     rmSync(dir, { recursive: true, force: true });
   }
 }
+const fwd = `${A}...${B}`;
+const back = `${B}...${A}`;
+const C = "c".repeat(40);
 
 const old = "2026-12-08T09:00:00Z";
 const fresh = "2026-12-08T11:50:00Z";
 
 test("an old commit replacing one with the same message fails", () => {
-  const r = run({ [A]: [fresh, "Fix it"], [B]: [old, "Fix it"] });
+  const r = run({ [fwd]: [[B, old, "Fix it"]], [back]: [[A, fresh, "Fix it"]] });
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /::error title=Force push with an old commit::/);
 });
 
-test("a fresh commit, or another message, passes", () => {
-  assert.equal(run({ [A]: [old, "Fix it"], [B]: [fresh, "Fix it"] }).code, 0);
-  assert.equal(run({ [A]: [fresh, "Fix it"], [B]: [old, "Other"] }).code, 0);
+test("an older commit under a fresh one on top is found too", () => {
+  const r = run({ [fwd]: [[B, old, "Fix it"], [C, fresh, "Tip"]], [back]: [[A, fresh, "Fix it"]] });
+  assert.equal(r.code, 1, r.out);
 });
 
-test("a replaced commit that cannot be read counts as suspicious when the new one is old", () => {
-  const r = run({ [B]: [old, "Fix it"] });
+test("a fresh commit, or another message, passes", () => {
+  assert.equal(run({ [fwd]: [[B, fresh, "Fix it"]], [back]: [[A, old, "Fix it"]] }).code, 0);
+  assert.equal(run({ [fwd]: [[B, old, "Other"]], [back]: [[A, fresh, "Fix it"]] }).code, 0);
+});
+
+test("replaced commits that cannot be read: an old new commit counts, a fresh one does not", () => {
+  const r = run({ [fwd]: [[B, old, "Fix it"]] });
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /could not be read/);
+  assert.equal(run({ [fwd]: [[B, fresh, "Fix it"]] }).code, 0);
 });
 
-test("a new or a deleted branch passes", () => {
-  assert.equal(run({ [B]: [old, "x"] }, { BEFORE: zero }).code, 0);
-  assert.equal(run({ [A]: [old, "x"] }, { AFTER: zero }).code, 0);
+test("a push that cannot be read exits 2, a new or a deleted branch passes", () => {
+  assert.equal(run({}).code, 2);
+  assert.equal(run({}, { BEFORE: zero }).code, 0);
+  assert.equal(run({}, { AFTER: zero }).code, 0);
 });
 
-test("a message cannot add workflow commands or lines", () => {
-  const r = run({ [A]: [fresh, "x\n::error::y"], [B]: [old, "x"] });
+test("a message or ref cannot add workflow commands, lines or Markdown", () => {
+  const msg = "x\r::error::y %0A ::warning::z `c` \u202e";
+  const r = run({ [fwd]: [[B, old, msg]], [back]: [[A, fresh, msg]] }, { REF: "refs/heads/a\r::error::b" });
   assert.equal(r.code, 1, r.out);
   assert.equal(r.out.split("\n").filter((l) => l.startsWith("::")).length, 1);
+  assert.doesNotMatch(r.out, /[\r\u202e%`]/);
+});
+
+test("MAX_AGE and NOW must be numbers", () => {
+  assert.equal(run({}, { NOW: "a[$(id)]" }).code, 2);
 });
 
 test("the workflow reads only, runs on forced pushes, and passes event data by env", () => {

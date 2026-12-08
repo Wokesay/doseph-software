@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # A force push to any branch is looked at (SD-155): if its new commit is
 # much older than the push and replaces a commit with the same message, the
-# run fails, and that is the notice. Reads only. A detection aid, not a
-# defence: a push can change this workflow too.
+# run fails, and that is the notice. Reads only. The script comes from the
+# default branch, so a push cannot switch it off; it can still change this
+# workflow. A detection aid, not a defence.
 name: Force push
 on:
   push:
@@ -17,6 +18,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # the script of the default branch, not the one that was pushed
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: tools/force_push_report.sh
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Old commit that replaces one with the same message
         env:
