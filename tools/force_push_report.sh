@@ -12,6 +12,7 @@ zero=0000000000000000000000000000000000000000
 max_age=${MAX_AGE:-3600}
 now=${NOW:-$(date +%s)}
 [[ $max_age =~ ^[0-9]+$ && $now =~ ^[0-9]+$ ]] || { echo "::warning::bad MAX_AGE or NOW"; exit 2; }
+[[ $BEFORE =~ ^[0-9a-f]{40}$ && $AFTER =~ ^[0-9a-f]{40}$ ]] || { echo "::warning::bad commit ids"; exit 2; }
 [ "$AFTER" = "$zero" ] && exit 0
 [ "$BEFORE" = "$zero" ] && exit 0
 
@@ -23,18 +24,19 @@ if ! new=$(gh api "repos/$REPO/compare/$BEFORE...$AFTER"); then
   echo "::warning title=Force push report::Could not read the push, nothing checked."
   exit 2
 fi
-if old=$(gh api "repos/$REPO/compare/$AFTER...$BEFORE" 2>/dev/null); then
+# (only the messages are kept: a whole response can exceed an argument's size)
+if om=$(gh api "repos/$REPO/compare/$AFTER...$BEFORE" 2>/dev/null | jq -c '[.commits[].commit.message | split("\n")[0]]'); then
   unread=0
 else
-  old='{"commits":[]}'
+  om='[]'
   unread=1
+  echo "::notice::The replaced commits could not be read."
 fi
 
 # new commits older than MAX_AGE whose message a replaced commit also has
 # (every old one, if the replaced side could not be read)
-hits=$(jq -r --argjson now "$now" --argjson max "$max_age" --argjson unread "$unread" --argjson old "$old" '
-  ($old.commits | map(.commit.message | split("\n")[0])) as $om
-  | .commits[]
+hits=$(jq -r --argjson now "$now" --argjson max "$max_age" --argjson unread "$unread" --argjson om "$om" '
+  .commits[]
   | (.commit.message | split("\n")[0]) as $m
   | ($now - (.commit.committer.date | fromdateiso8601)) as $age
   | select($age > $max and ($unread == 1 or ($om | index($m))))

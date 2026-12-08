@@ -86,6 +86,36 @@ test("a message or ref cannot add workflow commands, lines or Markdown", () => {
   assert.doesNotMatch(r.out, /[\r\u202e%`]/);
 });
 
+test("a replaced side with a huge diff does not break the run", () => {
+  const api = { [fwd]: [[B, old, "Fix it"]], [back]: [[A, fresh, "Fix it"]] };
+  const big = JSON.stringify({ commits: [{ sha: A, commit: { committer: { date: fresh }, message: "Fix it" }, files: [{ patch: "x".repeat(300000) }] }] });
+  const dir = mkdtempSync(join(tmpdir(), "fpr-"));
+  try {
+    writeFileSync(join(dir, "big.json"), big);
+    writeFileSync(join(dir, "api.json"), JSON.stringify(api));
+    writeFileSync(
+      join(dir, "gh"),
+      `#!/usr/bin/env node
+const fs = require("fs");
+const api = JSON.parse(fs.readFileSync(${JSON.stringify(join(dir, "api.json"))}, "utf8"));
+const p = process.argv[3].split("/").pop();
+if (p === ${JSON.stringify(back)}) { process.stdout.write(fs.readFileSync(${JSON.stringify(join(dir, "big.json"))}, "utf8")); process.exit(0); }
+console.log(JSON.stringify({ commits: api[p].map(([sha, date, message]) => ({ sha, commit: { committer: { date }, message } })) }));
+`,
+    );
+    chmodSync(join(dir, "gh"), 0o755);
+    const r = spawnSync("bash", [script], { encoding: "utf8", env: { PATH: `${dir}:${process.env.PATH}`, REPO: "o/r", REF: "refs/heads/x", BEFORE: A, AFTER: B, NOW: String(NOW) } });
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /::error title=/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("commit ids must be 40 hex characters", () => {
+  assert.equal(run({}, { AFTER: "x$(id)" }).code, 2);
+});
+
 test("MAX_AGE and NOW must be numbers", () => {
   assert.equal(run({}, { NOW: "a[$(id)]" }).code, 2);
 });
@@ -94,6 +124,8 @@ test("the workflow reads only, runs on forced pushes, and passes event data by e
   const wf = readFileSync(join(root, ".github", "workflows", "force-push.yml"), "utf8");
   assert.match(wf, /^permissions:\n {2}contents: read\n/m);
   assert.match(wf, /if: github\.event\.forced == true/);
+  assert.match(wf, /^ {10}ref: \$\{\{ github\.event\.repository\.default_branch \}\}$/m, "the script of the default branch");
+  assert.match(wf, /^ {10}sparse-checkout: tools\/force_push_report\.sh$/m);
   const run = wf.match(/run: (.*)/)[1];
   assert.equal(run, "tools/force_push_report.sh");
   assert.doesNotMatch(run, /\$\{\{/);
