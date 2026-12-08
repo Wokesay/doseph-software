@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Every check CI runs, in order: architecture rules, the core and the
+# Every check CI runs, in order: the guard against hidden code (before
+# anything builds or runs), architecture rules, the core and the
 # simulator (release build, then with AddressSanitizer and UBSan), the tool
 # tests (text keys, licenses, provenance, SBOMs, workflow pins), the
 # licenses of the web app's npm packages, the web app (registry signatures,
@@ -13,6 +14,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 step() { printf '\n== %s\n' "$*"; }
+
+# First, before anything builds or runs a test (SD-154).
+step "Hidden code"
+python3 -I tools/hidden_code_check.py
 
 step "Architecture rules"
 tools/arch_check.sh

@@ -2181,3 +2181,24 @@ minimal principle.
   the routing can be judged on evidence. Its address is kept out of this
   public repository.
 - The rules are in `CLAUDE.md`, "Lead session and routing".
+
+
+## SD-154: A guard against hidden code runs first in CI
+
+2026-12-08. Chosen by the owner. A worm is known that hides a loader behind
+hundreds of blanks in a config or code file, adds it to the last commit by
+amend, force-pushes, and runs on build or test.
+
+- **`tools/hidden_code_check.py`** lists the tracked files and fails when
+  - a code or config file (`.js .cjs .mjs .ts .tsx .py .json .sh .yml .yaml
+    .toml .cmd .ps1 .bat`) has 150 or more blanks or tabs in a row followed
+    by other text, or
+  - any text file names a marker of that loader's family (the list is in
+    the script).
+- **It skips** lockfiles, minified files, binaries and itself. Standard
+  library only, one short line per hit.
+- **It runs first** in `tools/ci.sh`, before anything builds or runs a test.
+- **Not covered:** a loader that uses other markers and no long run. The
+  check narrows the way in; review and signed history stay the defence.
+- A force push to a branch is looked at when its new commit is much older
+  than the push and replaces a commit with the same message.
