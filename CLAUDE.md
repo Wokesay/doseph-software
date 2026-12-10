@@ -17,6 +17,10 @@ later greenhouses. Operation through the web app on the device, later an
 app; offline or with an optional account, and control always runs on the
 device. The brief and the order of work are in #10.
 
+## Hints from the blueprint
+
+At the start of each session, review open issues labelled `hinweis-blaupause` (`gh api "repos/Wokesay/doseph-software/issues?state=open&labels=hinweis-blaupause"`); decide yourself whether, when and how to act on them, under this repository's rules; close done or unsuitable ones with a short reason.
+
 ## Conversation mode
 
 - Claude talks to the project owner in German, short, and ends each answer
