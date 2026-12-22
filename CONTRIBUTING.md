@@ -10,7 +10,9 @@ How the project works on its code:
 
 - **Language:** everything in the repository is English.
 - **Branches and pull requests:** one topic per branch, a draft pull
-  request, the owner merges. Commit messages say what changes and why.
+  request. The project's sessions merge their own pull requests once CI is
+  green and the review is clear (SD-155). Commit messages say what changes
+  and why.
 - **Checks:** `tools/ci.sh` must pass; for changes to the web app also
   `E2E=1 tools/ci.sh` (`docs/SIMULATOR.md`).
 - **Tests:** new logic gets a unit or scenario test; a new domain rule a

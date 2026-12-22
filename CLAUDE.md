@@ -87,7 +87,7 @@ At the start of each session, review open issues labelled `hinweis-blaupause` (`
 - New texts: English key in `core/src/messages.cpp` with its German twin in
   `web/src/lang/msg.ts`; app texts in `web/src/lang/*.ts`, German and
   English (`tools/i18n_keys.test.mjs`).
-- Commit with clear messages, open a draft PR; the owner merges.
+- Commit with clear messages, open a draft PR. **Green means merge, without asking** (SD-155): once CI is green, someone other than the builder has reviewed it and no question for the owner is open, Claude merges and reports it afterwards. Publishing a release keeps its own rules.
 
 ## Lead session and routing
 
