@@ -22,6 +22,14 @@ cp sim/README.txt "dist/$d/"
 cp LICENSE "dist/$d/LICENSE.txt"
 node tools/third_party.mjs "dist/$d/THIRD_PARTY_LICENSES.txt"
 
+# macOS: both processors, and no newer system than docs/RELEASE.md says
+if [ "$(uname -s)" = Darwin ]; then
+  for arch in arm64 x86_64; do
+    vtool -arch "$arch" -show-build "dist/$d/$bin" | grep -Eq '^ *minos 14\.0$' ||
+      { echo "macOS package: $arch missing or not for macOS 14.0"; exit 1; }
+  done
+fi
+
 # On Windows (Git Bash) taskkill ends the program reliably
 case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) windows=1 ;; *) windows=0 ;; esac
 stop() {
