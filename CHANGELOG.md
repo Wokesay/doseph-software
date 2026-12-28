@@ -18,6 +18,11 @@ All notable changes to this software. The format follows
 - The version on `main` is `0.1.0-dev` again after the release
   (docs/RELEASE.md, step 4).
 
+### Fixed
+
+- In the settings, a late answer about the push channels no longer
+  overwrites what is being typed, or what has just been saved.
+
 ## [0.1.0-proto.6] – 2026-11-03
 
 ### Added

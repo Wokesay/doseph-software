@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The mixing robot end to end: the real core in the simulator, the built app.
+import type { Route } from "@playwright/test";
 import { expect, login, scenario, sim, test } from "./helpers";
 
 test.beforeEach(async ({ request }) => {
@@ -393,6 +394,53 @@ test("push channels: a token is never shown again; a test message to a server th
   await page.getByTestId("push-ntfy").locator("label.toggle").click();
   await page.getByTestId("save-push").click();
   await expect(page.getByTestId("test-push")).toBeDisabled();
+});
+
+test("push channels: an answer that arrives late does not take back what was typed or saved (SD-124)", async ({ page }) => {
+  await login(page);
+  // Every read of the settings but the first is held back until the test lets it go
+  const held: Route[] = [];
+  let reads = 0;
+  await page.route("**/api/v1/push", async (route) => {
+    if (route.request().method() === "GET" && ++reads > 1) held.push(route);
+    else await route.fallback();
+  });
+  await page.goto("/#/settings");
+  const ntfy = page.getByTestId("push-ntfy");
+  const server = ntfy.locator("input[name=ntfy-server]");
+  const topic = ntfy.locator("input[name=ntfy-topic]");
+  const enabled = ntfy.getByRole("checkbox");
+  await expect.poll(() => held.length).toBeGreaterThan(0);
+  await server.fill("http://127.0.0.1:9");
+  await topic.fill("doseph-late");
+  await ntfy.locator("label.toggle").click();
+  // The answer carries a mark, so that the test knows when the page has taken it
+  const late = held.shift()!;
+  const answer = await late.fetch();
+  const body = await answer.json();
+  body.status.ntfy = { at: 1_700_000_000, ok: false, error: "late answer" };
+  await late.fulfill({ response: answer, json: body });
+  await expect(page.getByTestId("push-status-ntfy")).toContainText("late answer");
+  await expect(server).toHaveValue("http://127.0.0.1:9");
+  await expect(topic).toHaveValue("doseph-late");
+  await expect(enabled).toBeChecked();
+
+  // A read sent before saving and answered after it is out of date
+  reads = 0;
+  held.length = 0;
+  await page.reload();
+  await expect.poll(() => held.length).toBeGreaterThan(0);
+  const stale = held[0];
+  const before = await stale.fetch();
+  await topic.fill("doseph-saved");
+  await page.getByTestId("save-push").click();
+  await expect(page.getByText("Saved")).toBeVisible();
+  const arrived = page.waitForResponse((r) => r.request() === stale.request());
+  await stale.fulfill({ response: before });
+  await (await arrived).finished();
+  // Two frames: the page has rendered whatever it made of the answer
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await expect(topic).toHaveValue("doseph-saved");
 });
 
 test("maintenance dates: the next date with its items, cleaning marked done, a calibration item links to its page, intervals in bounds (SD-125)", async ({ page }) => {
