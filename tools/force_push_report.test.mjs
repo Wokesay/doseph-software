@@ -19,7 +19,8 @@ const A = "a".repeat(40);
 const B = "b".repeat(40);
 
 // api: path suffix ("<from>...<to>") -> commits [[sha, date, message]]
-function run(api, env) {
+// total: what the API says there is, if it lists fewer
+function run(api, env, total) {
   const dir = mkdtempSync(join(tmpdir(), "fpr-"));
   try {
     writeFileSync(join(dir, "api.json"), JSON.stringify(api));
@@ -29,7 +30,7 @@ function run(api, env) {
 const api = JSON.parse(require("fs").readFileSync(${JSON.stringify(join(dir, "api.json"))}, "utf8"));
 const list = api[process.argv[3].split("/").pop()];
 if (!list) process.exit(1);
-console.log(JSON.stringify({ commits: list.map(([sha, date, message]) => ({ sha, commit: { committer: { date }, message } })) }));
+console.log(JSON.stringify({ total_commits: ${JSON.stringify(total ?? null)} ?? list.length, commits: list.map(([sha, date, message]) => ({ sha, commit: { committer: { date }, message } })) }));
 `,
     );
     chmodSync(join(dir, "gh"), 0o755);
@@ -78,17 +79,26 @@ test("a push that cannot be read exits 2, a new or a deleted branch passes", () 
   assert.equal(run({}, { AFTER: zero }).code, 0);
 });
 
+test("a list that is cut short is never a pass", () => {
+  const r = run({ [fwd]: [[B, fresh, "Fix it"]], [back]: [[A, old, "Fix it"]] }, {}, 300);
+  assert.equal(r.code, 2, r.out);
+  assert.match(r.out, /not all of them checked/);
+  // what was read still counts
+  assert.equal(run({ [fwd]: [[B, old, "Fix it"]], [back]: [[A, fresh, "Fix it"]] }, {}, 300).code, 1);
+  assert.equal(run({ [fwd]: [[B, old, "Fix it"]], [back]: [[A, fresh, "Other"]] }, {}, 300).code, 1);
+});
+
 test("a message or ref cannot add workflow commands, lines or Markdown", () => {
-  const msg = "x\r::error::y %0A ::warning::z `c` \u202e";
+  const msg = "x\r::error::y %0A ::warning::z ##[add-mask]q #%[error]w `c` \u202e";
   const r = run({ [fwd]: [[B, old, msg]], [back]: [[A, fresh, msg]] }, { REF: "refs/heads/a\r::error::b" });
   assert.equal(r.code, 1, r.out);
   assert.equal(r.out.split("\n").filter((l) => l.startsWith("::")).length, 1);
-  assert.doesNotMatch(r.out, /[\r\u202e%`]/);
+  assert.doesNotMatch(r.out, /[\r\u202e%`]|#\[/);
 });
 
 test("a replaced side with a huge diff does not break the run", () => {
   const api = { [fwd]: [[B, old, "Fix it"]], [back]: [[A, fresh, "Fix it"]] };
-  const big = JSON.stringify({ commits: [{ sha: A, commit: { committer: { date: fresh }, message: "Fix it" }, files: [{ patch: "x".repeat(300000) }] }] });
+  const big = JSON.stringify({ total_commits: 1, commits: [{ sha: A, commit: { committer: { date: fresh }, message: "Fix it" }, files: [{ patch: "x".repeat(300000) }] }] });
   const dir = mkdtempSync(join(tmpdir(), "fpr-"));
   try {
     writeFileSync(join(dir, "big.json"), big);
@@ -100,7 +110,7 @@ const fs = require("fs");
 const api = JSON.parse(fs.readFileSync(${JSON.stringify(join(dir, "api.json"))}, "utf8"));
 const p = process.argv[3].split("/").pop();
 if (p === ${JSON.stringify(back)}) { process.stdout.write(fs.readFileSync(${JSON.stringify(join(dir, "big.json"))}, "utf8")); process.exit(0); }
-console.log(JSON.stringify({ commits: api[p].map(([sha, date, message]) => ({ sha, commit: { committer: { date }, message } })) }));
+console.log(JSON.stringify({ total_commits: api[p].length, commits: api[p].map(([sha, date, message]) => ({ sha, commit: { committer: { date }, message } })) }));
 `,
     );
     chmodSync(join(dir, "gh"), 0o755);

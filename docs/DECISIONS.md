@@ -2228,7 +2228,8 @@ files, this one at how they got there.
   and calls `tools/force_push_report.sh`. A normal push starts no job.
 - **The run fails** when the push brings in a commit more than an hour
   older than the push whose message a replaced commit also has (or any old
-  commit, if the replaced ones can no longer be read). That is how a loader
+  commit, if the replaced ones can no longer be read in full; a push that
+  is itself too long to read in full never passes). That is how a loader
   is slipped into an earlier commit by amend or rebase with its date kept
   or forged; a plain amend sets a fresh date and is not caught. A failed
   run is the notice; nothing is blocked or undone. Putting an older commit
