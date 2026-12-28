@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Reports a force push that puts back a commit with an old date under the
-# message of a commit it replaces (SD-155): a hidden loader slipped into an
+# message of a commit it replaces (SD-156): a hidden loader slipped into an
 # earlier commit by amend or rebase, with its date kept or forged. Exits 1
 # on such a push (the failed run is the notice), 0 if there is none, 2 if
 # the API could not be read. Reads only, through the GitHub API.

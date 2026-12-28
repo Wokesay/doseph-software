@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# A force push to any branch is looked at (SD-155): if its new commit is
+# A force push to any branch is looked at (SD-156): if its new commit is
 # much older than the push and replaces a commit with the same message, the
 # run fails, and that is the notice. Reads only. The script comes from the
 # default branch, so a push cannot switch it off; it can still change this

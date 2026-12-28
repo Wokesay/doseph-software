@@ -50,7 +50,7 @@ already published).
 | File | What |
 |---|---|
 | `doseph-simulator-<version>-linux-x64.zip` | the simulator for Linux (x86-64) |
-| `doseph-simulator-<version>-macos-universal.zip` | for macOS (Apple silicon and Intel) |
+| `doseph-simulator-<version>-macos-universal.zip` | for macOS 14 or later (Apple silicon and Intel) |
 | `doseph-simulator-<version>-windows-x64.zip` | for Windows |
 | `sbom-web.cdx.json` | SBOM (CycloneDX) of the web app's runtime npm packages |
 | `sbom-simulator-cpp.cdx.json` | SBOM (CycloneDX) of the C++ libraries in the simulator |

@@ -2204,7 +2204,22 @@ amend, force-pushes, and runs on build or test.
   than the push and replaces a commit with the same message.
 
 
-## SD-155: A force push with an old commit fails a run
+## SD-155: Green means merge, without asking
+
+2026-12-22. Decided by the owner: with green tests a pull request may be
+merged automatically; the owner is no longer asked. Replaces "the owner
+merges".
+
+- **Conditions** (how the sessions apply it): CI is green on the current
+  head, someone other than the builder has reviewed the change (on the
+  safety path the strict review), and no question for the owner is open.
+  The session reports the merge afterwards.
+- **Unchanged:** pull requests from outside are not merged; principles,
+  costs and hardware stay with the product session; releases keep their
+  own rules.
+
+
+## SD-156: A force push with an old commit fails a run
 
 2026-12-08. Chosen by the owner. Follows SD-154: that guard looks at the
 files, this one at how they got there.

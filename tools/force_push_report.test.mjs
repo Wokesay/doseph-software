@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The force push report (SD-155), run against a stub of `gh`: an old commit
+// The force push report (SD-156), run against a stub of `gh`: an old commit
 // replacing one with the same message fails; a fresh commit, another
 // message, a new or deleted branch pass; the workflow reads only.
 //   node --test tools/force_push_report.test.mjs

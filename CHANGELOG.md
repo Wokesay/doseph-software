@@ -18,6 +18,13 @@ All notable changes to this software. The format follows
 - The version on `main` is `0.1.0-dev` again after the release
   (docs/RELEASE.md, step 4).
 
+### Fixed
+
+- In the settings, a late answer about the push channels no longer
+  overwrites what is being typed, or what has just been saved.
+- The macOS package is built on macOS 26, because GitHub no longer runs
+  macOS 14. The package itself still needs only macOS 14.
+
 ## [0.1.0-proto.6] – 2026-11-03
 
 ### Added
