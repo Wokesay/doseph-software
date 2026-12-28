@@ -33,10 +33,11 @@ jobs:
             name: linux-x64
             bin: doseph-simulator
             cmake: -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc"
-          - os: macos-14
+          # Without a deployment target the build would need the runner's own macOS.
+          - os: macos-26
             name: macos-universal
             bin: doseph-simulator
-            cmake: -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+            cmake: -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0
           - os: windows-2022
             name: windows-x64
             bin: doseph-simulator.exe
