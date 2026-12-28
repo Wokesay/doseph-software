@@ -2,7 +2,7 @@
 // Settings: language and look, the device's name and time zone, quiet hours
 // and what was notified, the password, access tokens, backup and restore,
 // reporting a problem, signing out, the version.
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Bell, Bug, Cable, Copy, DatabaseBackup, House, Link2, Download, ExternalLink, Info as InfoIcon, KeyRound, Lock, LogOut, Monitor, RotateCcw, Send, Ticket, Upload } from "lucide-preact";
 import { ApiError, type CirculationMode, DEVICE_ROLES, del, get, post, put, REPORTABLE_LOCKS, TOKEN_ROLES, type Devices, type RoleBinding, type RoleSource, type AccessTokens, type Coupling, type MqttSettings, type Msg, type NewToken, type Notice, type PushSettings, type TokenRole } from "../api";
 import { dateTime, timeZone } from "../format";
@@ -166,12 +166,22 @@ type Channel = "ntfy" | "telegram" | "email";
 // The push channels without an account (SD-124): a secret is only ever sent, never shown; left
 // empty it stays as it is
 function PushCard() {
-  const [p, setP] = useState<PushSettings | null>(null);
+  // What the robot has, and apart from it what was typed here: a later answer never takes that back
+  const [stored, setStored] = useState<PushSettings | null>(null);
+  const [typed, setTyped] = useState<{ [C in Channel]?: Partial<PushSettings[C]> }>({});
   const [secret, setSecret] = useState<Record<string, string>>({});
-  const load = () =>
-    get<PushSettings>("/push")
-      .then(setP)
+  const reads = useRef(0);   // reads of the settings sent so far
+  const shown = useRef(0);   // the read whose answer is shown
+  const load = () => {
+    const n = ++reads.current;
+    return get<PushSettings>("/push")
+      .then((r) => {
+        if (n <= shown.current) return;  // a later read or a save has overtaken it
+        shown.current = n;
+        setStored(r);
+      })
       .catch(() => {});
+  };
   useEffect(() => {
     load();
   }, []);
@@ -180,8 +190,9 @@ function PushCard() {
   useEffect(() => {
     load();
   }, [eventId]);
-  if (!p) return null;
-  const set = <C extends Channel>(ch: C, patch: Partial<PushSettings[C]>) => setP({ ...p, [ch]: { ...p[ch], ...patch } });
+  if (!stored) return null;
+  const p: PushSettings = { ...stored, ntfy: { ...stored.ntfy, ...typed.ntfy }, telegram: { ...stored.telegram, ...typed.telegram }, email: { ...stored.email, ...typed.email } };
+  const set = <C extends Channel>(ch: C, patch: Partial<PushSettings[C]>) => setTyped((now) => ({ ...now, [ch]: { ...now[ch], ...patch } }));
   const field = (ch: Channel, key: string, label: string, opts: { placeholder?: string; email?: boolean; hint?: string } = {}) => (
     <Field label={label} hint={opts.hint}>
       <input
@@ -220,8 +231,12 @@ function PushCard() {
       if (v) body[ch][key] = v;
     }
     try {
-      setP(await put<PushSettings>("/push", body));
-      setSecret({});
+      const saved = await put<PushSettings>("/push", body);
+      shown.current = reads.current;
+      setStored(saved);
+      // What was typed while saving stays
+      setTyped((now) => (now === typed ? {} : now));
+      setSecret((now) => (now === secret ? {} : now));
       toast(t("settings.saved"));
     } catch (e) {
       toastError(e);
